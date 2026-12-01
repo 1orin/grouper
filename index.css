@@ -114,11 +114,18 @@ button {
     margin-bottom: 24px;
 }
 
+#controls .titleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
 #controls h1 {
     font-size: 38px;
     font-weight: 800;
     letter-spacing: -0.045em;
-    margin-bottom: 16px;
 }
 
 #controls button {
@@ -158,8 +165,8 @@ button {
 #controls #darkModeToggle {
     width: 34px;
     height: 34px;
+    flex-shrink: 0;
     padding: 0;
-    margin-bottom: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -702,6 +709,19 @@ input[type="checkbox"]:checked::after {
 
 #results .groups .group ul li.moved::after {
     content: ' \21BB';
+}
+
+#results .conflictMark {
+    margin-left: 6px;
+    font-size: 0.85em;
+    color: #C98A00;
+    cursor: help;
+    text-decoration: none;
+    display: inline-block;
+}
+
+#results .conflictMark.forbidden {
+    color: var(--accent);
 }
 
 #results .roundNote {

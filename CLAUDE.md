@@ -38,7 +38,7 @@ The genetic algorithm is the heart of the application:
 
 ### Attendance (lib/schedule.js)
 
-Shared, dependency-free helpers loaded by both the page and the worker: weight setup, scoring, and `repairRound` / `applyAttendance`. `lastResults.rounds` is the solver's plan; what's displayed is the plan with `lastResults.absences` applied by `applyAttendance`, which removes absent players and rebalances with the fewest moves. "Replan later rounds" re-runs the solver with the displayed rounds so far as history. Results store a `config` snapshot (including `playerNames`) because groups reference players by list position.
+Shared, dependency-free helpers loaded by both the page and the worker: weight setup, scoring, and `repairRound` / `applyAttendance`. `lastResults.rounds` is the solver's plan; what's displayed is the plan with `lastResults.absences` applied by `applyAttendance`, which removes absent players and rebalances with the fewest moves. Marking a student absent marks them absent for that round and all later rounds; clicking "Done" (or "Regroup later rounds") re-runs the solver with the displayed rounds so far as history. `applyAttendance` also returns per-round `conflicts` (repeat meetings, forbidden or discouraged pairs), shown as a ⚠ mark next to the student. Results store a `config` snapshot (including `playerNames`) because groups reference players by list position.
 
 ### Application Flow
 

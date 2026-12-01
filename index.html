@@ -13,7 +13,10 @@
 </head>
 <body>
     <div id="controls">
-        <h1>Supa Grupa</h1>
+        <header class="titleRow">
+            <h1>Supa Grupa</h1>
+            <button type="button" id="darkModeToggle" aria-label="Toggle dark mode" title="Toggle dark mode"></button>
+        </header>
         <div>
             <div class="help-text">
                 Click the "Form Groups" button to make a new set of groups.
@@ -64,7 +67,6 @@
             </tr>
             </tbody>
         </table>
-        <button type="button" id="darkModeToggle" aria-label="Toggle dark mode" title="Toggle dark mode"></button>
         <div id="playerCountIndicator"></div>
         <div>
             <div>
@@ -77,9 +79,13 @@
                 <br />&nbsp;
                 <br /><strong>Absences:</strong> don't delete an absent
                 student's name. Click "Mark absent" on a round, then click
-                their name. The groups rebalance, moving as few people as
-                possible. "Replan later rounds" then re-makes the following
-                rounds based on who actually met whom.
+                their name. They're marked absent for that round and every
+                round after it. That round rebalances, moving as few people
+                as possible, and clicking "Done" regroups the later rounds
+                based on who actually met whom.
+                <br />A &#9888; next to a name means that student is grouped
+                with someone they've already been with (or a pair you marked
+                as not allowed or discouraged). Hover over it to see who.
                 <br />&nbsp;
                 <br /><strong>Privacy:</strong> Names are never sent to our
                 servers. All processing happens on your own computer.

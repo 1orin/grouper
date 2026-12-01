@@ -60,8 +60,9 @@ let startTime
 // applyAttendance in lib/schedule.js).
 let lastResults
 
-// Rounds currently in "mark absent" mode
-const attendanceRounds = new Set()
+// Rounds currently in "mark absent" mode, mapped to a snapshot of the
+// absences when the mode was opened (so "Done" knows if anything changed).
+const attendanceRounds = new Map()
 
 // The solver job we're waiting on, if any. Each job gets an id so stale
 // messages from an earlier job are ignored.
@@ -216,16 +217,36 @@ function replanAfter(fromRound) {
   })
 }
 
+// Marking someone absent marks them absent for this round and every round
+// after it; marking them present again brings them back from this round on.
 function toggleAbsent(roundIndex, player) {
   if (currentJob || !lastResults) return
   const absences = lastResults.absences = lastResults.absences || {}
-  const list = absences[roundIndex] || []
-  absences[roundIndex] = list.includes(player)
-    ? list.filter(p => p !== player)
-    : list.concat([player])
-  if (absences[roundIndex].length === 0) delete absences[roundIndex]
+  const nowAbsent = !(absences[roundIndex] || []).includes(player)
+  for (let r = roundIndex; r < lastResults.rounds.length; r++) {
+    const list = (absences[r] || []).filter(p => p !== player)
+    if (nowAbsent) list.push(player)
+    if (list.length) absences[r] = list
+    else delete absences[r]
+  }
   saveStateToLocalStorage()
   renderResults()
+}
+
+function absencesSnapshot() {
+  return JSON.stringify(lastResults && lastResults.absences || {})
+}
+
+// Leave "mark absent" mode. If absences changed, re-make the later rounds
+// (and this one, if it's the first) around the new attendance.
+function finishAttendance(roundIndex) {
+  const before = attendanceRounds.get(roundIndex)
+  attendanceRounds.delete(roundIndex)
+  if (before !== absencesSnapshot() && roundIndex < lastResults.rounds.length - 1) {
+    replanAfter(roundIndex)
+  } else {
+    renderResults()
+  }
 }
 
 // The schedule as it should be shown: the plan with attendance applied.
@@ -513,6 +534,27 @@ function makeButton(label, onClick, disabled) {
   return button
 }
 
+// Small warning mark shown next to a student whose group has a conflict.
+function makeConflictMark(conflicts) {
+  const mark = document.createElement('span')
+  mark.classList.add('conflictMark')
+  const forbidden = conflicts.some(c => c.forbidden)
+  if (forbidden) mark.classList.add('forbidden')
+  mark.textContent = '\u26A0'
+  const describe = c => {
+    const reasons = []
+    if (c.forbidden) reasons.push('not allowed together')
+    if (c.met > 0) reasons.push(c.met === 1 ? 'grouped before' : `grouped ${c.met} times before`)
+    if (c.discouraged) reasons.push('discouraged')
+    return `${playerName(c.with)} (${reasons.join(', ')})`
+  }
+  const text = 'Conflict: ' + conflicts.map(describe).join('; ')
+  mark.title = text
+  mark.setAttribute('aria-label', text)
+  mark.setAttribute('role', 'img')
+  return mark
+}
+
 function makeNameLine(label, players, onClick) {
   const line = document.createElement('div')
   line.classList.add('roundNote')
@@ -575,13 +617,16 @@ function renderResults() {
     actions.classList.add('roundActions')
     if (lastResults.done || busy) {
       actions.appendChild(makeButton(inAttendance ? 'Done' : 'Mark absent', () => {
-        if (inAttendance) attendanceRounds.delete(roundIndex)
-        else attendanceRounds.add(roundIndex)
-        renderResults()
+        if (inAttendance) {
+          finishAttendance(roundIndex)
+        } else {
+          attendanceRounds.set(roundIndex, absencesSnapshot())
+          renderResults()
+        }
       }, busy))
       if (round.absent.length > 0 && roundIndex < lastRound) {
         const replanning = busy && currentJob.type === 'replan' && currentJob.fromRound === roundIndex
-        const replan = makeButton(replanning ? 'Replanning…' : 'Replan later rounds', () => replanAfter(roundIndex), busy)
+        const replan = makeButton(replanning ? 'Regrouping…' : 'Regroup later rounds', () => replanAfter(roundIndex), busy)
         replan.title = 'Re-make the rounds after this one, based on who actually met whom'
         actions.appendChild(replan)
       }
@@ -607,6 +652,8 @@ function renderResults() {
           member.classList.add('moved')
           member.title = 'Moved to this group because of absences'
         }
+        const conflicts = (round.conflicts || {})[personNumber]
+        if (conflicts) member.appendChild(makeConflictMark(conflicts))
         if (inAttendance) {
           member.title = 'Mark absent'
           member.addEventListener('click', e => {
@@ -637,7 +684,8 @@ function renderResults() {
     if (inAttendance) {
       const hint = document.createElement('div')
       hint.classList.add('roundNote')
-      hint.textContent = 'Click a name to mark them absent. Groups rebalance automatically, moving as few people as possible.'
+      hint.textContent = 'Click a name to mark them absent for this round and every round after. ' +
+        'This round rebalances right away; click Done to regroup the later rounds.'
       roundDiv.appendChild(hint)
     }
     roundDiv.appendChild(groupsDiv)

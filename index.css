@@ -368,6 +368,21 @@ input[type="checkbox"]:checked::after {
     margin-top: 8px;
 }
 
+#controls .checkRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: var(--font-size-sm);
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+#controls .checkRow input {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
 /* Textareas */
 #controls #playerNames,
 #controls #forbiddenPairs,
@@ -614,9 +629,11 @@ input[type="checkbox"]:checked::after {
     display: none;
 }
 
+/* --name-size is set by fitFullscreen() in index.js to the largest size
+   that fits; the fallback is only used before it runs. */
 #results .round.fullscreen .groups {
     grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-    grid-auto-rows: 1fr;
+    grid-auto-rows: minmax(0, 1fr);
     gap: 16px;
     width: 100%;
     flex: 1;
@@ -626,14 +643,18 @@ input[type="checkbox"]:checked::after {
 #results .round.fullscreen .groups .group {
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
     padding: 0 0 12px;
 }
 
 #results .round.fullscreen .groups .group h2 {
     flex-shrink: 0;
     margin-bottom: 12px;
-    padding: 14px 20px;
-    font-size: clamp(20px, 3.5vmin, 36px);
+    padding: 0.4em 0.7em;
+    font-size: clamp(16px, calc(var(--name-size, 32px) * 0.6), 56px);
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 #results .round.fullscreen .groups .group h2::before {
@@ -647,12 +668,17 @@ input[type="checkbox"]:checked::after {
     display: flex;
     flex-direction: column;
     justify-content: space-evenly;
+    min-height: 0;
     padding: 0 14px;
 }
 
 #results .round.fullscreen .groups .group ul li {
-    padding: 4px 6px;
-    font-size: clamp(16px, 3vmin, 32px);
+    padding: 0.08em 0.2em;
+    font-size: var(--name-size, 32px);
+    line-height: 1.15;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* =========================================================

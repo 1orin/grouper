@@ -32,13 +32,14 @@ The genetic algorithm is the heart of the application:
 - **Constraints Handling**:
   - `forbiddenPairs`: Pairs seeded with `FORBIDDEN_WEIGHT` (10000, finite so two violations score worse than one)
   - `discouragedGroups`: Pairs seeded with weight 1 (grouped together less preferentially)
+  - `sameContent` (checkbox under "Never allow these pairs"): each never-allow group presents the same content, so after a round, everyone grouped with one member gets `SAME_CONTENT_WEIGHT` (2) added toward the other members (`buildContentMates` / `addSameContent` in lib/schedule.js)
   - `withGroupLeaders`: First N players deterministically assigned to their respective groups
 
 - **History and attendance** (`options.history`, `options.absentByRound`): rounds that already happened are kept as-is and only seed the weights; absent players are left out of a round. If there are more players than places, players take turns sitting out (whoever has sat out most plays first).
 
 ### Attendance (lib/schedule.js)
 
-Shared, dependency-free helpers loaded by both the page and the worker: weight setup, scoring, and `repairRound` / `applyAttendance`. `lastResults.rounds` is the solver's plan; what's displayed is the plan with `lastResults.absences` applied by `applyAttendance`, which removes absent players and rebalances with the fewest moves. Marking a student absent marks them absent for that round and all later rounds; clicking "Done" (or "Regroup later rounds") re-runs the solver with the displayed rounds so far as history. `applyAttendance` also returns per-round `conflicts` (repeat meetings, forbidden or discouraged pairs), shown as a ⚠ mark next to the student. Results store a `config` snapshot (including `playerNames`) because groups reference players by list position.
+Shared, dependency-free helpers loaded by both the page and the worker: weight setup, scoring, and `repairRound` / `applyAttendance`. `lastResults.rounds` is the solver's plan; what's displayed is the plan with `lastResults.absences` applied by `applyAttendance`, which removes absent players and rebalances with the fewest moves. Marking a student absent marks them absent for that round and all later rounds; clicking "Done" (or "Regroup later rounds") re-runs the solver with the displayed rounds so far as history. `applyAttendance` also returns per-round `conflicts` (repeat meetings, forbidden or discouraged pairs), shown as a ⚠ mark next to the student. Fullscreen view sizes names with `fitFullscreen` in index.js (tries each column count, binary-searches the largest `--name-size` that fits). Results store a `config` snapshot (including `playerNames`) because groups reference players by list position.
 
 ### Application Flow
 

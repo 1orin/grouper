@@ -40,6 +40,7 @@ let groups = 0
 let ofSize = 0
 let forRounds = 0
 let withGroupLeaders = false
+let sameContent = false
 let playerNames = []
 let forbiddenPairs = Immutable.Set()
 let discouragedGroups = Immutable.Set()
@@ -101,6 +102,7 @@ function init() {
   controls.forRoundsBox = controlsDiv.querySelector('#forRoundsBox')
   controls.forRoundsSlider = controlsDiv.querySelector('#forRoundsSlider')
   controls.withGroupLeadersBox = controlsDiv.querySelector('#withGroupLeadersBox')
+  controls.sameContentBox = controlsDiv.querySelector('#sameContentBox')
   controls.playerNames = controlsDiv.querySelector('#playerNames')
   controls.forbiddenPairs = controlsDiv.querySelector('#forbiddenPairs')
   controls.discouragedGroups = controlsDiv.querySelector('#discouragedGroups')
@@ -111,6 +113,7 @@ function init() {
   controls.ofSizeSlider.oninput = onSliderMoved
   controls.forRoundsSlider.oninput = onSliderMoved
   controls.withGroupLeadersBox.onchange = onWithGroupLeadersChanged
+  controls.sameContentBox.onchange = () => { sameContent = !!controls.sameContentBox.checked }
   controls.groupsBox.oninput = onSliderLabelEdited
   controls.ofSizeBox.oninput = onSliderLabelEdited
   controls.forRoundsBox.oninput = onSliderLabelEdited
@@ -131,6 +134,7 @@ function init() {
   readConstraints(playerNames)
   onSliderLabelEdited()
   withGroupLeaders = !!controls.withGroupLeadersBox.checked
+  sameContent = !!controls.sameContentBox.checked
   updatePlayerCountIndicator()
 
   if (lastResults) {
@@ -176,6 +180,7 @@ function recomputeResults() {
   const config = {
     groups, ofSize, forRounds, numPlayers,
     withGroupLeaders: !!withGroupLeaders,
+    sameContent: !!sameContent,
     playerNames: playerNames.slice(),
     forbiddenPairs: forbiddenPairs.toJS(),
     discouragedGroups: discouragedGroups.toJS(),
@@ -189,6 +194,7 @@ function recomputeResults() {
     withGroupLeaders: config.withGroupLeaders,
     forbiddenPairs: config.forbiddenPairs,
     discouragedGroups: config.discouragedGroups,
+    sameContent: config.sameContent,
   })
 }
 
@@ -212,6 +218,7 @@ function replanAfter(fromRound) {
     withGroupLeaders: cfg.withGroupLeaders,
     forbiddenPairs: cfg.forbiddenPairs,
     discouragedGroups: cfg.discouragedGroups,
+    sameContent: !!cfg.sameContent,
     history: displayed.slice(0, fromRound + 1).map(r => r.groups),
     absentByRound: lastResults.absences || {},
   })
@@ -265,6 +272,7 @@ function saveStateToLocalStorage() {
     ofSize,
     forRounds,
     withGroupLeaders: !!withGroupLeaders,
+    sameContent: !!sameContent,
     playerNames,
     forbiddenPairs: forbiddenPairs.toJS(),
     discouragedGroups: discouragedGroups.toJS(),
@@ -287,6 +295,7 @@ function loadStateFromLocalStorage() {
   controls.ofSizeBox.value = state.ofSize
   controls.forRoundsBox.value = state.forRounds
   controls.withGroupLeadersBox.checked = !!state.withGroupLeaders
+  controls.sameContentBox.checked = !!state.sameContent
   controls.playerNames.value = state.playerNames.join("\n")
   controls.forbiddenPairs.value = state.forbiddenPairs.map(x => x.map(i => state.playerNames[i]).join(",")).join("\n")
   controls.discouragedGroups.value = state.discouragedGroups.map(x => x.map(i => state.playerNames[i]).join(",")).join("\n")
@@ -349,6 +358,7 @@ function disableControls() {
   controls.ofSizeSlider.disabled = true
   controls.forRoundsSlider.disabled = true
   controls.withGroupLeadersBox.disabled = true;
+  controls.sameContentBox.disabled = true
   controls.playerNames.disabled = true
   controls.forbiddenPairs.disabled = true
   controls.discouragedGroups.disabled = true
@@ -363,6 +373,7 @@ function enableControls() {
   controls.ofSizeSlider.disabled = false
   controls.forRoundsSlider.disabled = false
   controls.withGroupLeadersBox.disabled = false
+  controls.sameContentBox.disabled = false
   controls.playerNames.disabled = false
   controls.forbiddenPairs.disabled = false
   controls.discouragedGroups.disabled = false
@@ -546,6 +557,7 @@ function makeConflictMark(conflicts) {
     if (c.forbidden) reasons.push('not allowed together')
     if (c.met > 0) reasons.push(c.met === 1 ? 'grouped before' : `grouped ${c.met} times before`)
     if (c.discouraged) reasons.push('discouraged')
+    if (c.sameContent > 0) reasons.push('already heard the same content')
     return `${playerName(c.with)} (${reasons.join(', ')})`
   }
   const text = 'Conflict: ' + conflicts.map(describe).join('; ')
@@ -706,8 +718,10 @@ function renderResults() {
       // Prevent body scroll when fullscreen is active
       if (this.classList.contains('fullscreen')) {
         document.body.style.overflow = 'hidden';
+        fitFullscreen(this)
       } else {
         document.body.style.overflow = '';
+        clearFullscreenFit(this)
       }
     });
 
@@ -740,6 +754,63 @@ function renderResults() {
   // Set up scroll-driven entrance for rounds
   setupScrollObserver()
 }
+
+// Fullscreen: make names as large as the screen allows. Try each column
+// count, find the largest name size at which every group still fits, and
+// keep the layout that allows the biggest text.
+function fitFullscreen(roundDiv) {
+  const groupsDiv = roundDiv.querySelector('.groups')
+  const count = groupsDiv.children.length
+  if (count === 0) return
+  let best = {size: 0, cols: 1}
+  let lastRows = -1
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols)
+    // Same number of rows as with fewer columns just makes groups narrower
+    if (rows === lastRows) continue
+    lastRows = rows
+    groupsDiv.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+    const size = largestFittingSize(roundDiv, groupsDiv)
+    if (size > best.size) best = {size, cols}
+  }
+  groupsDiv.style.gridTemplateColumns = `repeat(${best.cols}, minmax(0, 1fr))`
+  roundDiv.style.setProperty('--name-size', best.size + 'px')
+}
+
+function largestFittingSize(roundDiv, groupsDiv) {
+  let lo = 10, hi = 240
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2)
+    roundDiv.style.setProperty('--name-size', mid + 'px')
+    if (groupsFit(groupsDiv)) lo = mid
+    else hi = mid
+  }
+  return lo
+}
+
+function groupsFit(groupsDiv) {
+  for (const group of groupsDiv.children) {
+    if (group.scrollHeight > group.clientHeight + 1) return false
+    const list = group.querySelector('ul')
+    if (list && list.scrollHeight > list.clientHeight + 1) return false
+    const title = group.querySelector('h2')
+    if (title && title.scrollWidth > title.clientWidth + 1) return false
+    for (const item of group.querySelectorAll('li')) {
+      if (item.scrollWidth > item.clientWidth + 1) return false
+    }
+  }
+  return true
+}
+
+function clearFullscreenFit(roundDiv) {
+  roundDiv.style.removeProperty('--name-size')
+  roundDiv.querySelector('.groups').style.gridTemplateColumns = ''
+}
+
+window.addEventListener('resize', () => {
+  const open = document.querySelector('#results .round.fullscreen')
+  if (open) fitFullscreen(open)
+})
 
 // Dark mode toggle
 function initDarkMode() {
